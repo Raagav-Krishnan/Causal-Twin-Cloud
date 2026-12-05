@@ -1,0 +1,65 @@
+{
+  "seed": 7,
+  "n_train": 20,
+  "n_test": 12,
+  "prediction": {
+    "precision": 0.965675057208238,
+    "recall": 0.9929411764705882,
+    "f1": 0.9791183294663574,
+    "roc_auc": 0.995557357619612,
+    "n_test": 1368,
+    "positive_rate": 0.31067251461988304
+  },
+  "discovery": {
+    "tp": 8,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1": 0.8,
+    "shd": 4,
+    "false_edges": [],
+    "missed_edges": [
+      [
+        "cpu",
+        "error_rate"
+      ],
+      [
+        "memory",
+        "error_rate"
+      ],
+      [
+        "queue",
+        "memory"
+      ],
+      [
+        "request_rate",
+        "db_latency"
+      ]
+    ],
+    "method": "PCMCI (Tigramite, ParCorr)"
+  },
+  "effect_estimation": {
+    "estimate": 1.3933275017689224,
+    "ci95": [
+      1.3843015665590113,
+      1.4023534369788335
+    ],
+    "naive_unadjusted": 1.9609971731496676,
+    "placebo_estimate": 0.01224585843326024,
+    "subset_range": [
+      1.3871450071523908,
+      1.3984366065322094
+    ],
+    "simulator_truth": 1.4,
+    "abs_error": 0.006672498231077517,
+    "assumptions": "Linear, lag-1, no unobserved confounders of db_latency\u2192api_latency; adjustment {api_latency(t-1), packet_loss(t-1)}.",
+    "dowhy_estimate": 1.393327501769022
+  },
+  "intervention_validation": {
+    "n_heldout_db_episodes": 3,
+    "mean_rel_error_api_latency": 0.004418244531870359,
+    "recommendation_success_rate": 1.0
+  },
+  "anomaly_detector_flag_rate_on_incident_test": 0.4833333333333333
+}

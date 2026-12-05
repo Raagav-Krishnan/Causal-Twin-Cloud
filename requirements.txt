@@ -1,0 +1,12 @@
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+networkx>=3.2
+plotly>=5.20
+streamlit>=1.35
+tigramite>=5.2
+statsmodels>=0.14
+pytest>=8.0
+# optional (cross-check for effect estimation; code falls back gracefully if absent):
+dowhy>=0.11

@@ -1,3 +1,4 @@
+
 # CausalTwin Cloud
 **AI that discovers why your cloud infrastructure is failing** — detect → explain → simulate → optimise.
 
@@ -37,3 +38,7 @@ Try the other scenarios in the sidebar: *Traffic surge* → scale-up wins; *Pack
 
 ## Limitations
 Linear/lag-1 discovery assumptions; hidden confounders; synthetic data; risk score is not a calibrated probability; costs are made up; no live telemetry connectors.
+
+# CausalTwin-Cloud
+AI-powered cloud incident diagnosis using causal discovery, digital twins, counterfactual simulation, and cost-aware intervention optimization.
+

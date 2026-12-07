@@ -4,8 +4,8 @@
 
 `Detect → Explain → Simulate → Optimise`
 
-> Built by **Team SpectoV** for **SNH'26**.
-> 🎥 Demo video: _add link here_  ·  🌐 Live demo: _add link here_
+> Built by **Raagav Krishnan** for **SNH'26**.
+
 
 ---
 

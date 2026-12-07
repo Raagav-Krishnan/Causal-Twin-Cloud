@@ -1,0 +1,1059 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CausalTwin AI Console</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+  :root{
+    --ink:#1a1a1a;
+    --ink-2:#2f2f2f;
+    --muted:#5c5c5c;
+    --paper:#d4d4d4;
+    --card:#e3e3e3;
+    --white:#ffffff;
+    --red:#fd3736;
+    --red-soft:#ffd1d0;
+    --line:#1a1a1a;
+    --font:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;
+    --mono:'JetBrains Mono','SFMono-Regular',Consolas,monospace;
+  }
+
+  *{ box-sizing:border-box; }
+  [hidden]{ display:none !important; }
+
+  html, body{
+    margin:0;
+    padding:0;
+    background:transparent;
+    color:var(--ink);
+    font-family:var(--font);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  body{
+    /* room for the hard offset shadows so the iframe does not clip them */
+    padding:2px 11px 14px 2px;
+    overflow-x:hidden;
+  }
+
+  .ctw-ai{ width:100%; max-width:100%; }
+
+  /* ---------------- header ---------------- */
+  .ctw-head{
+    border-top:3px solid var(--ink);
+    padding-top:12px;
+    margin-bottom:18px;
+  }
+  .ctw-kicker{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-family:var(--mono);
+    font-size:9px;
+    font-weight:700;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:9px;
+  }
+  .ctw-kicker::before{
+    content:"";
+    width:22px;
+    height:9px;
+    background:var(--red);
+    border:2px solid var(--ink);
+  }
+  .ctw-head h1{
+    margin:0 0 6px;
+    font-size:clamp(22px, 3.2vw, 31px);
+    line-height:1.02;
+    font-weight:900;
+    letter-spacing:-.025em;
+    text-transform:uppercase;
+    color:var(--ink);
+  }
+  .ctw-head h1 .dot{ color:var(--red); }
+  .ctw-head p{
+    margin:0;
+    font-size:12px;
+    line-height:1.55;
+    color:var(--ink-2);
+    max-width:760px;
+  }
+
+  /* ---------------- conversation ---------------- */
+  .ctw-chat{ display:flex; flex-direction:column; gap:14px; margin-bottom:16px; }
+  .ctw-chat:empty{ display:none; }
+
+  .msg{
+    width:100%;
+    max-width:100%;
+    border:2.5px solid var(--line);
+    position:relative;
+    overflow-wrap:anywhere;
+    word-break:break-word;
+  }
+
+  .msg.user{
+    background:var(--ink);
+    color:var(--white);
+    box-shadow:6px 6px 0 var(--red);
+  }
+  .msg.user .msg-head{
+    border-bottom:2px solid #3a3a3a;
+    background:#111111;
+  }
+  .msg.user .role{ color:var(--white); }
+  .msg.user .q-idx{ color:var(--red); }
+  .msg.user .msg-body{
+    padding:12px 14px 13px;
+    font-size:13px;
+    line-height:1.6;
+    white-space:pre-wrap;
+  }
+
+  .msg.ai{
+    background:var(--white);
+    box-shadow:6px 6px 0 var(--ink);
+  }
+
+  .msg-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+    padding:8px 12px;
+    background:#f0f0f0;
+    border-bottom:2px solid var(--ink);
+  }
+  .role{
+    font-family:var(--mono);
+    font-size:9px;
+    font-weight:700;
+    letter-spacing:.13em;
+    text-transform:uppercase;
+    color:var(--ink);
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+  }
+  .role::before{
+    content:"";
+    width:7px;
+    height:7px;
+    background:var(--red);
+    border:1.5px solid var(--ink);
+    display:inline-block;
+  }
+  .msg.user .role::before{ border-color:var(--white); }
+  .q-idx{
+    font-family:var(--mono);
+    font-size:8.5px;
+    font-weight:700;
+    letter-spacing:.1em;
+    color:var(--muted);
+    margin-left:auto;
+  }
+
+  .meta{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+  }
+  .tag{
+    display:inline-block;
+    font-family:var(--mono);
+    font-size:8px;
+    line-height:1.25;
+    font-weight:700;
+    letter-spacing:.055em;
+    text-transform:uppercase;
+    color:var(--ink);
+    background:var(--white);
+    border:1.5px solid var(--ink);
+    padding:3px 5px;
+    white-space:nowrap;
+  }
+  .tag.ok{ background:var(--ink); color:var(--white); }
+  .tag.bad{ background:var(--red); color:var(--white); }
+
+  .msg-body{ padding:14px 15px 15px; font-size:13px; line-height:1.65; color:var(--ink); }
+  .msg-body p{ margin:0 0 10px; }
+  .msg-body p:last-child{ margin-bottom:0; }
+  .msg-body ul, .msg-body ol{ margin:2px 0 10px 20px; padding:0; }
+  .msg-body li{ margin:4px 0; }
+  .msg-body strong{ font-weight:800; }
+  .msg-body em{ font-style:italic; }
+  .msg-body code{
+    font-family:var(--mono);
+    font-size:.92em;
+    background:#ededed;
+    border:1.5px solid var(--ink);
+    padding:1px 4px;
+  }
+  .msg-body blockquote{
+    margin:0 0 10px;
+    padding:3px 0 3px 11px;
+    border-left:4px solid var(--red);
+    color:var(--ink-2);
+  }
+  .msg-body .md-h{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    font-weight:700;
+    margin:0 0 7px;
+  }
+  .msg-body .cursor{
+    display:inline-block;
+    width:8px;
+    height:14px;
+    background:var(--red);
+    border:1px solid var(--ink);
+    vertical-align:-2px;
+    margin-left:2px;
+    animation:ctw-cursor .8s steps(1) infinite;
+  }
+
+  .msg-extra{
+    margin:0 15px 14px;
+    border:2px solid var(--ink);
+    font-family:var(--mono);
+    font-size:9px;
+    line-height:1.5;
+    letter-spacing:.03em;
+    padding:7px 9px;
+    color:var(--ink);
+    background:#f7f7f7;
+  }
+  .msg-extra.err{ background:var(--red); color:var(--white); border-color:var(--ink); font-weight:700; }
+  .msg-extra.warn{ background:#fff3cf; }
+
+  /* thinking */
+  .msg.ai.thinking{ box-shadow:6px 6px 0 var(--red); }
+  .think-wrap{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:16px 15px;
+  }
+  .think-label{
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.13em;
+    text-transform:uppercase;
+    color:var(--ink);
+  }
+  .dots{ display:inline-flex; gap:5px; align-items:center; }
+  .dots i{
+    display:block;
+    width:9px;
+    height:9px;
+    background:var(--red);
+    border:1.5px solid var(--ink);
+    animation:ctw-blink 1.05s steps(1) infinite;
+  }
+  .dots i:nth-child(2){ animation-delay:.18s; }
+  .dots i:nth-child(3){ animation-delay:.36s; }
+
+  /* ---------------- composer ---------------- */
+  .ctw-compose{
+    background:var(--white);
+    border:3px solid var(--ink);
+    box-shadow:8px 8px 0 var(--ink);
+    padding:14px;
+    position:relative;
+  }
+  .ctw-compose-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin-bottom:9px;
+  }
+  .ctw-compose-label{
+    font-family:var(--mono);
+    font-size:9px;
+    font-weight:700;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--ink);
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+  }
+  .ctw-compose-label::before{
+    content:"";
+    width:9px;
+    height:9px;
+    background:var(--red);
+    border:1.5px solid var(--ink);
+  }
+  .ctw-context{
+    font-family:var(--mono);
+    font-size:8px;
+    font-weight:700;
+    letter-spacing:.09em;
+    text-transform:uppercase;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+
+  .ctw-offline{
+    display:flex;
+    gap:8px;
+    align-items:flex-start;
+    border:2px solid var(--ink);
+    background:var(--red);
+    color:var(--white);
+    font-family:var(--mono);
+    font-size:9px;
+    font-weight:700;
+    letter-spacing:.05em;
+    line-height:1.5;
+    padding:8px 10px;
+    margin-bottom:10px;
+    text-transform:uppercase;
+  }
+  .ctw-offline::before{ content:"!"; display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; min-width:16px; border:2px solid var(--white); font-size:10px; }
+
+  textarea#ctw-q{
+    display:block;
+    width:100%;
+    max-width:100%;
+    min-height:92px;
+    max-height:240px;
+    resize:none;
+    overflow-y:auto;
+    padding:13px 14px;
+    background:var(--white);
+    color:var(--ink);
+    border:2.5px solid var(--ink);
+    border-radius:0;
+    outline:none;
+    font-family:var(--font);
+    font-size:13.5px;
+    line-height:1.55;
+    transition:border-color .12s ease, box-shadow .12s ease, background .12s ease;
+  }
+  textarea#ctw-q::placeholder{ color:#777; }
+  textarea#ctw-q:focus{
+    border-color:var(--red);
+    box-shadow:5px 5px 0 var(--red);
+  }
+  textarea#ctw-q:disabled{
+    background:#efefef;
+    color:#6b6b6b;
+    border-color:#9a9a9a;
+    box-shadow:none;
+    cursor:not-allowed;
+  }
+
+  .ctw-actions{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-top:10px;
+  }
+
+  button#ctw-ask{
+    appearance:none;
+    border:2.5px solid var(--ink);
+    border-radius:0;
+    background:var(--ink);
+    color:var(--white);
+    font-family:var(--mono);
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.13em;
+    text-transform:uppercase;
+    padding:13px 20px;
+    min-width:150px;
+    cursor:pointer;
+    box-shadow:5px 5px 0 var(--red);
+    transition:transform .08s ease, box-shadow .08s ease, background .08s ease;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:9px;
+  }
+  button#ctw-ask .arrow{ font-size:14px; line-height:1; }
+  button#ctw-ask:hover:not(:disabled){
+    transform:translate(-1px,-1px);
+    box-shadow:7px 7px 0 var(--red);
+  }
+  button#ctw-ask:active:not(:disabled){
+    transform:translate(2px,2px);
+    box-shadow:2px 2px 0 var(--red);
+  }
+  button#ctw-ask:focus-visible{ outline:3px solid var(--red); outline-offset:3px; }
+  button#ctw-ask:disabled{
+    background:#e3e3e3;
+    color:#5c5c5c;
+    border-color:#9a9a9a;
+    box-shadow:none;
+    cursor:not-allowed;
+    transform:none;
+  }
+  .ctw-ask-dots{ display:inline-flex; gap:3px; }
+  .ctw-ask-dots i{ width:5px; height:5px; background:currentColor; display:block; animation:ctw-blink 1s steps(1) infinite; }
+  .ctw-ask-dots i:nth-child(2){ animation-delay:.15s; }
+  .ctw-ask-dots i:nth-child(3){ animation-delay:.3s; }
+
+  .ctw-hint{
+    font-family:var(--mono);
+    font-size:8.5px;
+    font-weight:600;
+    letter-spacing:.06em;
+    color:var(--muted);
+    line-height:1.5;
+    text-transform:uppercase;
+    margin-left:auto;
+    text-align:right;
+  }
+  .ctw-hint b{ color:var(--ink); }
+
+  .ctw-suggest{ margin-top:14px; border-top:2px solid var(--ink); padding-top:11px; }
+  .ctw-suggest-label{
+    font-family:var(--mono);
+    font-size:8px;
+    font-weight:700;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:8px;
+    display:flex;
+    align-items:center;
+    gap:7px;
+  }
+  .ctw-suggest-label::after{ content:""; height:2px; flex:1; background:var(--ink); opacity:.18; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    appearance:none;
+    border:2px solid var(--ink);
+    border-radius:0;
+    background:var(--white);
+    color:var(--ink);
+    font-family:var(--mono);
+    font-size:8.5px;
+    font-weight:700;
+    letter-spacing:.045em;
+    line-height:1.35;
+    text-transform:uppercase;
+    text-align:left;
+    padding:8px 10px;
+    max-width:100%;
+    cursor:pointer;
+    box-shadow:3px 3px 0 var(--ink);
+    transition:transform .09s ease, box-shadow .09s ease, background .09s ease, color .09s ease;
+  }
+  .chip:hover:not(:disabled){
+    transform:translate(-2px,-2px);
+    box-shadow:5px 5px 0 var(--ink);
+  }
+  .chip:active:not(:disabled){
+    transform:translate(1px,1px);
+    box-shadow:1px 1px 0 var(--ink);
+  }
+  .chip:focus-visible{ outline:3px solid var(--red); outline-offset:2px; }
+  .chip[aria-pressed="true"]{
+    background:var(--red);
+    color:var(--white);
+    box-shadow:4px 4px 0 var(--ink);
+  }
+  .chip:disabled{ opacity:.55; cursor:not-allowed; box-shadow:2px 2px 0 #7a7a7a; }
+
+  @keyframes ctw-blink{ 0%,45%{ opacity:1; } 46%,100%{ opacity:.16; } }
+  @keyframes ctw-cursor{ 0%,49%{ opacity:1; } 50%,100%{ opacity:0; } }
+
+  @media (max-width:700px){
+    .ctw-head h1{ font-size:clamp(20px, 6vw, 25px); }
+    .ctw-compose{ padding:11px; box-shadow:6px 6px 0 var(--ink); }
+    .ctw-compose-top{ align-items:flex-start; flex-wrap:wrap; }
+    .ctw-context{ white-space:normal; flex:1 1 100%; text-align:left; }
+    .ctw-actions{ align-items:stretch; }
+    button#ctw-ask{ width:100%; }
+    .ctw-hint{ margin-left:0; text-align:left; }
+    .msg-head{ align-items:flex-start; }
+    .meta{ justify-content:flex-start; }
+    .msg-body, .msg.user .msg-body{ font-size:12.5px; padding:12px; }
+    .msg.user{ box-shadow:4px 4px 0 var(--red); }
+    .msg.ai{ box-shadow:4px 4px 0 var(--ink); }
+    body{ padding-right:6px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{
+      animation-duration:.001ms !important;
+      animation-iteration-count:1 !important;
+      transition-duration:.001ms !important;
+      scroll-behavior:auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <section class="ctw-ai" id="ctw-root">
+    <header class="ctw-head">
+      <div class="ctw-kicker" id="ctw-kicker">AI interrogation console</div>
+      <h1>Ask the system anything<span class="dot">.</span></h1>
+      <p>Explore incidents, causal relationships, simulations and recommendations.</p>
+    </header>
+
+    <div class="ctw-chat" id="ctw-chat" aria-live="polite"></div>
+
+    <div class="ctw-compose">
+      <div class="ctw-compose-top">
+        <div class="ctw-compose-label">Your question</div>
+        <div class="ctw-context" id="ctw-context">Grounded in this incident's computed facts</div>
+      </div>
+
+      <div class="ctw-offline" id="ctw-offline" hidden>AI provider not configured — questions will return the built-in fallback.</div>
+
+      <textarea id="ctw-q" rows="3" spellcheck="false"
+        placeholder="Ask about database latency, API latency, availability, the causal path, simulations or the recommendation…"
+        aria-label="Ask the system anything"></textarea>
+
+      <div class="ctw-actions">
+        <button id="ctw-ask" type="button">Ask AI <span class="arrow">→</span></button>
+        <div class="ctw-hint"><b>Enter</b> to send · <b>Shift + Enter</b> for a new line</div>
+      </div>
+
+      <div class="ctw-suggest">
+        <div class="ctw-suggest-label">Suggested queries — click to load</div>
+        <div class="chips" id="ctw-suggestions"></div>
+      </div>
+    </div>
+  </section>
+
+<script>
+(function () {
+  "use strict";
+
+  var state = {
+    messages: [],
+    chatRev: null,
+    draftRev: null,
+    animateId: null,
+    selected: null,
+    thinking: false,
+    pendingText: null,
+    disabled: false,
+    configured: true,
+    suggestions: [],
+    reduceMotion: false
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var root = $("ctw-root");
+  var chat = $("ctw-chat");
+  var textarea = $("ctw-q");
+  var askBtn = $("ctw-ask");
+  var offline = $("ctw-offline");
+  var chipHost = $("ctw-suggestions");
+  var kicker = $("ctw-kicker");
+  var contextLine = $("ctw-context");
+
+  try {
+    state.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (e) { state.reduceMotion = false; }
+
+  function post(type, data) {
+    var msg = { isStreamlitMessage: true, type: type };
+    if (data) { for (var k in data) { if (Object.prototype.hasOwnProperty.call(data, k)) msg[k] = data[k]; } }
+    window.parent.postMessage(msg, "*");
+  }
+
+  var heightFrame = 0;
+  function setHeight() {
+    if (heightFrame) return;
+    heightFrame = window.requestAnimationFrame(function () {
+      heightFrame = 0;
+      /* Report CONTENT height only. Using doc.scrollHeight / doc rect height
+         here feeds back the iframe height Streamlit already assigned
+         (max(old, old + 2) per resize), inflating the frame ~2px per frame
+         forever -- the growing page height then drags the main scroller. */
+      var h = Math.ceil(Math.max(document.body.scrollHeight || 0, root.offsetHeight || 0));
+      post("streamlit:setFrameHeight", { height: h + 2 });
+    });
+  }
+
+  function scrollToLatest() {
+    /* Never scroll the parent dashboard page. The conversation lives in the
+       page flow (not a separately scrollable pane), so there is nothing to
+       pin here: only if the chat container itself were scrollable AND the
+       user is already near its bottom would we keep it pinned. */
+    try {
+      var el = chat;
+      if (el && el.scrollHeight > el.clientHeight + 4) {
+        var nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+        if (nearBottom) el.scrollTop = el.scrollHeight;
+      }
+    } catch (e) { /* cross-origin safety */ }
+  }
+
+  /* ---------- markdown (escaped first, then a small subset) ---------- */
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function inline(s) {
+    return escapeHtml(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  }
+
+  function mdToHtml(md) {
+    var lines = String(md == null ? "" : md).replace(/\r\n/g, "\n").split("\n");
+    var out = [];
+    var para = [];
+    var list = null;
+    var m;
+
+    function flushPara() {
+      if (para.length) { out.push("<p>" + inline(para.join(" ")) + "</p>"); para = []; }
+    }
+    function closeList() {
+      if (list) { out.push("</" + list + ">"); list = null; }
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) { flushPara(); closeList(); continue; }
+
+      if ((m = line.match(/^[-*\u2022]\s+(.*)$/))) {
+        flushPara();
+        if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; }
+        out.push("<li>" + inline(m[1]) + "</li>");
+        continue;
+      }
+      if ((m = line.match(/^\d+[.)]\s+(.*)$/))) {
+        flushPara();
+        if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; }
+        out.push("<li>" + inline(m[1]) + "</li>");
+        continue;
+      }
+      if ((m = line.match(/^#{1,5}\s+(.*)$/))) {
+        flushPara(); closeList();
+        out.push('<div class="md-h">' + inline(m[1]) + "</div>");
+        continue;
+      }
+      if (line.charAt(0) === ">") {
+        flushPara(); closeList();
+        out.push("<blockquote>" + inline(line.replace(/^>\s?/, "")) + "</blockquote>");
+        continue;
+      }
+      closeList();
+      para.push(line);
+    }
+    flushPara();
+    closeList();
+    return out.join("");
+  }
+
+  /* ---------- DOM builders ---------- */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function tag(label, tone) {
+    var n = el("span", "tag" + (tone ? " " + tone : ""), label);
+    return n;
+  }
+
+  function userArticle(msg) {
+    var article = el("article", "msg user");
+    var head = el("div", "msg-head");
+    head.appendChild(el("span", "role", "User query"));
+    if (msg.q_no) head.appendChild(el("span", "q-idx", "Q" + String(msg.q_no).padStart(2, "0")));
+    var body = el("div", "msg-body");
+    body.textContent = msg.text || "";
+    article.appendChild(head);
+    article.appendChild(body);
+    return article;
+  }
+
+  function aiArticle(msg, animate) {
+    var article = el("article", "msg ai");
+    var head = el("div", "msg-head");
+    head.appendChild(el("span", "role", "CausalTwin AI"));
+
+    var meta = el("div", "meta");
+    if (msg.source_label) meta.appendChild(tag("Source: " + msg.source_label));
+    if (msg.model_label) meta.appendChild(tag("Model: " + msg.model_label));
+    meta.appendChild(tag("Status: " + (msg.status || "response generated"), msg.error ? "bad" : "ok"));
+    head.appendChild(meta);
+
+    var body = el("div", "msg-body");
+    body.innerHTML = mdToHtml(msg.text || "");
+
+    article.appendChild(head);
+    article.appendChild(body);
+
+    if (msg.error) {
+      var err = el("div", "msg-extra err", msg.error);
+      article.appendChild(err);
+    }
+    if (msg.unsupported && msg.unsupported.length) {
+      article.appendChild(el(
+        "div",
+        "msg-extra warn",
+        "Unverified figures: " + msg.unsupported.join(", ") + " — these numbers were not matched to computed values. Treat with caution."
+      ));
+    }
+
+    if (animate) article._animateBody = body;
+    return article;
+  }
+
+  function thinkingArticle() {
+    var article = el("article", "msg ai thinking");
+    var head = el("div", "msg-head");
+    head.appendChild(el("span", "role", "CausalTwin AI"));
+    var meta = el("div", "meta");
+    meta.appendChild(tag("Status: awaiting response"));
+    head.appendChild(meta);
+
+    var wrap = el("div", "think-wrap");
+    wrap.appendChild(el("span", "think-label", "AI is thinking"));
+    var dots = el("span", "dots");
+    dots.setAttribute("aria-hidden", "true");
+    dots.appendChild(document.createElement("i"));
+    dots.appendChild(document.createElement("i"));
+    dots.appendChild(document.createElement("i"));
+    wrap.appendChild(dots);
+
+    article.appendChild(head);
+    article.appendChild(wrap);
+    return article;
+  }
+
+  /* ---------- typewriter over real text nodes ---------- */
+  function typewrite(container, onDone) {
+    var nodes = [];
+    var total = 0;
+    var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = walker.nextNode())) {
+      if (n.nodeValue && n.nodeValue.length) {
+        nodes.push({ node: n, full: n.nodeValue });
+        total += n.nodeValue.length;
+      }
+    }
+
+    function showAll() {
+      for (var i = 0; i < nodes.length; i++) nodes[i].node.nodeValue = nodes[i].full;
+    }
+
+    if (state.reduceMotion || total === 0) {
+      showAll();
+      setHeight();
+      if (onDone) onDone();
+      return;
+    }
+
+    /* Lock the final height so the panel does not jump while text appears. */
+    container.style.minHeight = container.offsetHeight + "px";
+    showAll();
+    var finalHeight = container.offsetHeight;
+    container.style.minHeight = finalHeight + "px";
+
+    for (var i = 0; i < nodes.length; i++) nodes[i].node.nodeValue = "";
+
+    var cursor = el("span", "cursor");
+    cursor.setAttribute("aria-hidden", "true");
+
+    var duration = Math.min(2300, Math.max(750, total * 10));
+    var start = performance.now();
+    var lastNode = null;
+
+    function reveal(shown) {
+      var acc = 0;
+      lastNode = null;
+      for (var i = 0; i < nodes.length; i++) {
+        var item = nodes[i];
+        var len = item.full.length;
+        if (shown >= acc + len) {
+          if (item.node.nodeValue !== item.full) item.node.nodeValue = item.full;
+          lastNode = item.node;
+        } else if (shown > acc) {
+          var part = item.full.slice(0, shown - acc);
+          if (item.node.nodeValue !== part) item.node.nodeValue = part;
+          lastNode = item.node;
+        } else if (item.node.nodeValue !== "") {
+          item.node.nodeValue = "";
+        }
+        acc += len;
+      }
+      if (lastNode && lastNode.parentNode) {
+        lastNode.parentNode.insertBefore(cursor, lastNode.nextSibling);
+      } else {
+        container.appendChild(cursor);
+      }
+    }
+
+    function frame(now) {
+      var t = Math.min(1, (now - start) / duration);
+      reveal(Math.floor(total * t));
+      if (t < 1) {
+        window.requestAnimationFrame(frame);
+      } else {
+        showAll();
+        cursor.remove();
+        container.style.minHeight = finalHeight + "px";
+        setHeight();
+        if (onDone) onDone();
+      }
+    }
+
+    reveal(0);
+    window.requestAnimationFrame(frame);
+  }
+
+  /* ---------- render conversation ---------- */
+  function renderChat() {
+    chat.innerHTML = "";
+    var userCount = 0;
+    var toAnimate = [];
+
+    for (var i = 0; i < state.messages.length; i++) {
+      var m = state.messages[i];
+      if (!m || !m.role) continue;
+      if (m.role === "user") {
+        userCount += 1;
+        chat.appendChild(userArticle(m));
+      } else {
+        var animate = state.animateId && m.id === state.animateId;
+        var article = aiArticle(m, animate);
+        chat.appendChild(article);
+        if (animate) toAnimate.push(article._animateBody);
+      }
+    }
+
+    if (state.pendingText) {
+      chat.appendChild(userArticle({ text: state.pendingText, q_no: userCount + 1 }));
+      chat.appendChild(thinkingArticle());
+    } else if (state.thinking) {
+      chat.appendChild(thinkingArticle());
+    }
+
+    setHeight();
+
+    if (toAnimate.length) {
+      window.requestAnimationFrame(function () {
+        typewrite(toAnimate[0], function () {
+          setHeight();
+          scrollToLatest();
+        });
+        setHeight();
+        scrollToLatest();
+      });
+    } else if (state.thinking) {
+      window.requestAnimationFrame(function () { setHeight(); scrollToLatest(); });
+    }
+  }
+
+  /* ---------- composer state ---------- */
+  function updateAskButton() {
+    var busy = state.thinking;
+    askBtn.disabled = busy || state.disabled || !textarea.value.trim();
+    if (busy) {
+      askBtn.innerHTML = 'Asking <span class="ctw-ask-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+      askBtn.setAttribute("aria-busy", "true");
+    } else {
+      askBtn.innerHTML = 'Ask AI <span class="arrow" aria-hidden="true">→</span>';
+      askBtn.removeAttribute("aria-busy");
+    }
+  }
+
+  function updateComposer() {
+    var busy = state.thinking || state.disabled;
+    textarea.disabled = busy;
+    updateAskButton();
+    var chips = chipHost.querySelectorAll(".chip");
+    for (var i = 0; i < chips.length; i++) chips[i].disabled = busy;
+  }
+
+  function autoGrow() {
+    textarea.style.height = "auto";
+    var h = Math.min(240, Math.max(92, textarea.scrollHeight + 2));
+    textarea.style.height = h + "px";
+    setHeight();
+  }
+
+  function updateChips() {
+    var chips = chipHost.querySelectorAll(".chip");
+    for (var i = 0; i < chips.length; i++) {
+      var selected = state.selected !== null && chips[i].getAttribute("data-q") === state.selected;
+      chips[i].setAttribute("aria-pressed", selected ? "true" : "false");
+    }
+  }
+
+  /* Chips are only rebuilt when the suggestion list actually changes.
+     Rebuilding them on every Streamlit render detached the clicked element
+     mid-click (notably while the app reruns on a timer), so keep the live
+     buttons and their handlers intact and just refresh pressed/disabled. */
+  var lastSuggestionsKey = null;
+  function renderSuggestions() {
+    var suggestionsKey = state.suggestions.join("");
+    if (suggestionsKey === lastSuggestionsKey && chipHost.children.length === state.suggestions.length) {
+      updateChips();
+      return;
+    }
+    lastSuggestionsKey = suggestionsKey;
+    chipHost.innerHTML = "";
+    for (var i = 0; i < state.suggestions.length; i++) {
+      var q = String(state.suggestions[i] || "").trim();
+      if (!q) continue;
+      var b = el("button", "chip", q.toUpperCase());
+      b.type = "button";
+      b.setAttribute("data-q", q);
+      b.setAttribute("aria-pressed", "false");
+      b.title = "Load this question into the input";
+      (function (question) {
+        b.addEventListener("click", function (event) {
+          event.preventDefault();
+          if (state.thinking || state.disabled) return;
+          state.selected = question;
+          textarea.value = question;
+          /* Push the new value through the same input pipeline as typing, so the
+             component's real state, resize and button state all update. */
+          textarea.dispatchEvent(new Event("input", { bubbles: true }));
+          updateChips();
+          autoGrow();
+          updateAskButton();
+          /* Focus without scrolling: a plain focus() scrolls every scrollable
+             ancestor (incl. the parent dashboard) to reveal the textarea. */
+          textarea.focus({ preventScroll: true });
+          try { textarea.setSelectionRange(question.length, question.length); } catch (e) {}
+        });
+      })(q);
+      chipHost.appendChild(b);
+    }
+    updateChips();
+  }
+
+  function submit() {
+    var text = textarea.value.trim();
+    if (!text || state.thinking || state.disabled) return;
+
+    state.thinking = true;
+    state.pendingText = text;
+    state.animateId = null;
+    state.selected = null;
+    textarea.value = "";
+    autoGrow();
+    updateChips();
+    updateComposer();
+    renderChat();
+
+    var nonce = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 9);
+    post("streamlit:setComponentValue", {
+      value: { text: text, nonce: nonce },
+      dataType: "json"
+    });
+  }
+
+  /* ---------- streamlit protocol ---------- */
+  function applyArgs(args, disabled) {
+    args = args || {};
+    state.disabled = !!disabled;
+
+    state.suggestions = Array.isArray(args.suggestions) ? args.suggestions : [];
+
+    if (typeof args.module_label === "string" && args.module_label) {
+      kicker.textContent = "AI INTERROGATION CONSOLE / MODULE " + args.module_label;
+    }
+    if (typeof args.context_line === "string" && args.context_line) {
+      contextLine.textContent = args.context_line;
+    }
+    if (typeof args.placeholder === "string" && args.placeholder) {
+      textarea.placeholder = args.placeholder;
+    }
+
+    state.configured = args.configured !== false;
+    offline.hidden = state.configured;
+
+    if (typeof args.draft === "string" && args.draft_rev !== state.draftRev) {
+      state.draftRev = args.draft_rev;
+      textarea.value = args.draft;
+      state.selected = state.suggestions.indexOf(args.draft) >= 0 ? args.draft : null;
+      autoGrow();
+    }
+
+    if (args.chat_rev !== state.chatRev) {
+      state.chatRev = args.chat_rev;
+      state.messages = Array.isArray(args.messages) ? args.messages : [];
+      state.animateId = args.animate_id || null;
+      state.pendingText = null;
+      state.thinking = false;
+      renderSuggestions();
+      renderChat();
+    } else {
+      /* A rerun with unchanged history (e.g. the run that receives this
+         submission) must not wipe the local thinking state. */
+      renderSuggestions();
+    }
+
+    updateComposer();
+    setHeight();
+  }
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.type !== "streamlit:render") return;
+    applyArgs(data.args, data.disabled);
+  });
+
+  textarea.addEventListener("input", function () {
+    if (state.selected !== null && textarea.value !== state.selected) {
+      state.selected = null;
+      updateChips();
+    }
+    autoGrow();
+    updateAskButton();
+  });
+
+  textarea.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      submit();
+    }
+  });
+
+  askBtn.addEventListener("click", submit);
+
+  if (window.ResizeObserver) {
+    new ResizeObserver(setHeight).observe(root);
+  }
+  window.addEventListener("resize", setHeight);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(setHeight).catch(function () {});
+  }
+
+  post("streamlit:componentReady", { apiVersion: 1 });
+  autoGrow();
+  updateComposer();
+  setHeight();
+})();
+</script>
+</body>
+</html>

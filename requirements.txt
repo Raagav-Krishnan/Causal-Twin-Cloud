@@ -7,6 +7,8 @@ plotly>=5.20
 streamlit>=1.35
 tigramite>=5.2
 statsmodels>=0.14
+psutil>=5.9
+requests>=2.31
 pytest>=8.0
 # optional (cross-check for effect estimation; code falls back gracefully if absent):
 dowhy>=0.11

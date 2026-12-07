@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CausalTwin Causal Graph</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+  :root{
+    --ink:#1a1a1a;
+    --ink-2:#2f2f2f;
+    --muted:#5c5c5c;
+    --faint:#636363;
+    --red:#fd3736;
+    --amber:#e39a12;
+    --card:#e3e3e3;
+    --white:#ffffff;
+    --font:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;
+    --mono:'JetBrains Mono','SFMono-Regular',Consolas,monospace;
+  }
+  *{ box-sizing:border-box; }
+  [hidden]{ display:none !important; }
+  html,body{ margin:0; padding:0; background:transparent; color:var(--ink); font-family:var(--font); }
+  body{ padding:2px 11px 14px 2px; overflow-x:hidden; }
+  .ctw-graph{ width:100%; max-width:100%; }
+
+  .cg-shell{
+    background:var(--card);
+    border:3px solid var(--ink);
+    box-shadow:8px 8px 0 var(--ink);
+    max-width:100%;
+  }
+
+  /* top bar */
+  .cg-topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    background:var(--ink); color:#fff; padding:9px 12px;
+    border-bottom:3px solid var(--ink);
+  }
+  .cg-title{
+    display:inline-flex; align-items:center; gap:8px;
+    font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+  }
+  .cg-title .cg-sq{ width:11px; height:11px; background:var(--red); border:2px solid #fff; flex:0 0 auto; }
+  .cg-title .cg-dim{ color:#a9a9a9; }
+  .cg-top-status{
+    font-family:var(--mono); font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+    border:2px solid #fff; padding:3px 8px; white-space:nowrap;
+  }
+  .cg-top-status.live{ background:var(--red); border-color:var(--red); color:#fff; }
+
+  /* control strip */
+  .cg-controls{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    padding:10px 12px; border-bottom:3px solid var(--ink); background:#efefef;
+  }
+  .cg-btn{
+    appearance:none; cursor:pointer;
+    border:2.5px solid var(--ink); border-radius:0; background:var(--white); color:var(--ink);
+    font-family:var(--mono); font-size:9.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+    padding:8px 12px; box-shadow:4px 4px 0 var(--ink);
+    transition:transform .08s ease, box-shadow .08s ease, background .08s ease;
+    display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
+  }
+  .cg-btn:hover:not(:disabled){ transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--ink); }
+  .cg-btn:active:not(:disabled){ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+  .cg-btn:focus-visible{ outline:3px solid var(--red); outline-offset:2px; }
+  .cg-btn:disabled{ opacity:.42; cursor:not-allowed; box-shadow:4px 4px 0 #8a8a8a; transform:none; }
+  .cg-btn.primary{ background:var(--red); color:#fff; box-shadow:4px 4px 0 var(--ink); }
+  .cg-btn.primary:hover:not(:disabled){ box-shadow:5px 5px 0 var(--ink); }
+  .cg-btn.icon-btn{ padding:8px 10px; min-width:34px; justify-content:center; font-size:13px; }
+  .cg-sep{ width:2px; height:26px; background:var(--ink); opacity:.35; flex:0 0 auto; }
+  .cg-zoom-label{
+    font-family:var(--mono); font-size:10px; font-weight:700; min-width:52px; text-align:center;
+    border:2px solid var(--ink); background:var(--white); padding:7px 4px;
+  }
+  .cg-prop-status{
+    margin-left:auto;
+    font-family:var(--mono); font-size:9px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+    border:2.5px solid var(--ink); background:var(--white); padding:8px 10px; white-space:nowrap;
+  }
+  .cg-prop-status b{ color:var(--red); }
+  .cg-prop-status .cg-step{ color:var(--ink); }
+
+  .cg-pathline{
+    font-family:var(--mono); font-size:9px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
+    padding:7px 12px; border-bottom:2px solid var(--ink); background:var(--ink); color:#fff;
+    overflow-x:auto; white-space:nowrap;
+  }
+  .cg-pathline .cg-pl-label{ color:var(--red); font-weight:700; margin-right:8px; }
+  .cg-pathline .cg-arr{ color:#8a8a8a; margin:0 3px; }
+  .cg-pathline .cg-cur{ background:var(--red); color:#fff; padding:1px 5px; }
+
+  /* viewport / world */
+  .cg-viewport{
+    position:relative; height:540px; overflow:hidden; cursor:grab; touch-action:none;
+    background:
+      linear-gradient(rgba(26,26,26,.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(26,26,26,.07) 1px, transparent 1px);
+    background-size:28px 28px;
+    background-color:#dedede;
+  }
+  .cg-viewport.grabbing{ cursor:grabbing; }
+  .cg-world{ position:absolute; top:0; left:0; transform-origin:0 0; will-change:transform; }
+  .cg-world svg{ display:block; overflow:visible; }
+  .cg-viewport:focus-visible{ outline:3px solid var(--red); outline-offset:-3px; }
+
+  .edge-base{ fill:none; stroke-width:2; }
+  .edge-base.visual-both{ stroke:#1a1a1a; }
+  .edge-base.visual-truth_only{ stroke:#8a8a8a; }
+  .edge-base.visual-hypothesis{ stroke:var(--red); stroke-dasharray:7 5; }
+  .edge-base.on-path{ stroke-width:3.2; }
+  .edge-flow{
+    fill:none; stroke:var(--red); stroke-width:3.6; stroke-dasharray:11 8; opacity:0; pointer-events:none;
+  }
+  .edge-flow.visible{ opacity:.95; animation:cg-dashmove .65s linear infinite; }
+  .edge-flow.traversed{ opacity:.85; stroke-dasharray:none; animation:none; }
+  @keyframes cg-dashmove{ to{ stroke-dashoffset:-19; } }
+  .edge-lag{
+    font-family:var(--mono); font-size:9px; font-weight:700; fill:var(--ink);
+    paint-order:stroke; stroke:#dedede; stroke-width:4px; pointer-events:none;
+  }
+  .cg-particle{ fill:var(--red); stroke:var(--ink); stroke-width:2; pointer-events:none; }
+
+  /* nodes */
+  .cg-node{
+    position:absolute; border:3px solid var(--ink); border-radius:0; cursor:pointer;
+    padding:8px 10px 7px; text-align:left; font-family:var(--mono);
+    display:flex; flex-direction:column; justify-content:space-between; gap:3px;
+    box-shadow:5px 5px 0 var(--ink);
+    transition:transform .1s ease, box-shadow .1s ease;
+  }
+  .cg-node:hover, .cg-node:focus-visible{ transform:translate(-2px,-2px); box-shadow:8px 8px 0 var(--ink); }
+  .cg-node:focus-visible{ outline:3px solid var(--red); outline-offset:2px; }
+  .cg-node.tone-critical{ background:var(--red); color:#fff; }
+  .cg-node.tone-warning{ background:var(--amber); color:var(--ink); }
+  .cg-node.tone-black{ background:var(--ink); color:#fff; }
+  .cg-node.tone-white{ background:var(--white); color:var(--ink); }
+  .cg-node-title{
+    font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; line-height:1.18;
+    overflow-wrap:anywhere;
+  }
+  .cg-node-value{ font-size:11px; font-weight:600; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .cg-node-value .cg-dot{ width:8px; height:8px; flex:0 0 auto; border:1.5px solid currentColor; }
+  .tone-critical .cg-dot{ background:#fff; }
+  .tone-black .cg-dot{ background:var(--red); }
+  .tone-warning .cg-dot{ background:var(--ink); }
+  .tone-white .cg-dot{ background:var(--red); }
+  .cg-node.selected{
+    box-shadow:8px 8px 0 var(--red), 0 0 0 2px var(--white) inset;
+  }
+  .cg-node.selected::after{
+    content:"SELECTED"; position:absolute; top:-13px; right:-3px;
+    font-family:var(--mono); font-size:7.5px; font-weight:700; letter-spacing:.1em;
+    background:var(--red); color:#fff; border:2px solid var(--ink); padding:2px 5px;
+  }
+  .cg-node.tone-critical.selected::after{ background:var(--ink); }
+  .cg-node.prop-active{ animation:cg-pulse .85s ease-in-out infinite alternate; z-index:3; }
+  .cg-node.prop-done{ box-shadow:5px 5px 0 var(--red); }
+  @keyframes cg-pulse{
+    from{ box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--red), 5px 5px 0 var(--ink); }
+    to{ box-shadow:0 0 0 2px #fff, 0 0 0 7px var(--red), 8px 8px 0 var(--ink); }
+  }
+  .cg-node.intro-node{ animation:cg-node-in .45s ease backwards; }
+  @keyframes cg-node-in{
+    from{ opacity:0; transform:translateY(14px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+  .cg-node.root-node .cg-node-title::before{
+    content:"ROOT · "; color:var(--red);
+  }
+  .tone-critical.root-node .cg-node-title::before,
+  .tone-black.root-node .cg-node-title::before{ color:var(--red); }
+
+  /* tooltip */
+  .cg-tooltip{
+    position:absolute; z-index:20; width:238px; max-width:calc(100% - 16px);
+    background:var(--ink); color:#fff; border:2.5px solid var(--ink);
+    box-shadow:6px 6px 0 var(--red); padding:10px 11px; pointer-events:none;
+  }
+  .cg-tooltip .tt-title{ font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; margin-bottom:6px; }
+  .cg-tooltip .tt-row{ font-family:var(--mono); font-size:9.5px; line-height:1.55; color:#d8d8d8; }
+  .cg-tooltip .tt-row b{ color:#fff; }
+  .cg-tooltip .tt-row .tt-red{ color:var(--red); font-weight:700; }
+
+  .cg-loading{
+    position:absolute; inset:0; z-index:15; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+    background:rgba(222,222,222,.9); font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+    transition:opacity .3s ease;
+  }
+  .cg-loading.gone{ opacity:0; pointer-events:none; }
+  .cg-loading .dots{ display:inline-flex; gap:5px; }
+  .cg-loading .dots i{ display:block; width:10px; height:10px; background:var(--red); border:2px solid var(--ink); animation:cg-blink 1s steps(1) infinite; }
+  .cg-loading .dots i:nth-child(2){ animation-delay:.16s; }
+  .cg-loading .dots i:nth-child(3){ animation-delay:.32s; }
+  @keyframes cg-blink{ 0%,45%{ opacity:1; } 46%,100%{ opacity:.15; } }
+
+  .cg-zoomhint{
+    position:absolute; left:10px; bottom:10px; z-index:10; pointer-events:none;
+    font-family:var(--mono); font-size:8px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+    background:var(--white); border:2px solid var(--ink); padding:5px 8px; box-shadow:3px 3px 0 var(--ink);
+  }
+
+  /* legend */
+  .cg-legend{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:8px 12px; border-top:3px solid var(--ink); background:#efefef;
+    font-family:var(--mono); font-size:8.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+  }
+  .cg-legend .lg-item{ display:inline-flex; align-items:center; gap:6px; }
+  .cg-sw{ width:16px; height:12px; border:2px solid var(--ink); flex:0 0 auto; }
+  .cg-sw.red{ background:var(--red); } .cg-sw.amber{ background:var(--amber); }
+  .cg-sw.black{ background:var(--ink); } .cg-sw.white{ background:#fff; }
+  .cg-line-sw{ width:26px; height:0; border-top:3px solid var(--ink); flex:0 0 auto; }
+  .cg-line-sw.grey{ border-top-color:#8a8a8a; }
+  .cg-line-sw.red-dash{ border-top:3px dashed var(--red); }
+  .cg-line-sw.flow{ border-top:3px dashed var(--red); border-top-width:4px; }
+
+  @media (max-width:760px){
+    .cg-viewport{ height:620px; }
+    .cg-prop-status{ margin-left:0; white-space:normal; }
+    .cg-zoomhint{ display:none; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{
+      animation-duration:.001ms !important; animation-iteration-count:1 !important;
+      transition-duration:.001ms !important; scroll-behavior:auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<section class="ctw-graph" id="cg-root">
+  <div class="cg-shell">
+    <div class="cg-topbar">
+      <div class="cg-title"><span class="cg-sq"></span> Causal Hypothesis Graph <span class="cg-dim">/ recovered path highlighted</span></div>
+      <div class="cg-top-status" id="cg-graph-state">Initialising</div>
+    </div>
+
+    <div class="cg-controls" role="toolbar" aria-label="Causal graph animation and view controls">
+      <button type="button" class="cg-btn primary" id="cg-play" title="Animate the recovered propagation path">&#9654; Play Propagation</button>
+      <button type="button" class="cg-btn" id="cg-pause" title="Freeze the propagation animation">&#10073;&#10073; Pause</button>
+      <button type="button" class="cg-btn" id="cg-replay" title="Restart the propagation sequence from the root">&#8635; Replay</button>
+      <button type="button" class="cg-btn" id="cg-reset-view" title="Restore the original graph positioning and zoom">Reset View</button>
+      <span class="cg-sep" aria-hidden="true"></span>
+      <button type="button" class="cg-btn icon-btn" id="cg-zoom-out" aria-label="Zoom out" title="Zoom out">&minus;</button>
+      <span class="cg-zoom-label" id="cg-zoom-label" aria-live="polite">100%</span>
+      <button type="button" class="cg-btn icon-btn" id="cg-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" class="cg-btn" id="cg-fit" title="Fit the whole graph to the visible area">Fit</button>
+      <div class="cg-prop-status" aria-live="polite">Propagation Status: <b id="cg-prop-state">Idle</b> <span class="cg-step" id="cg-step"></span></div>
+    </div>
+
+    <div class="cg-pathline" id="cg-pathline" aria-label="Recovered propagation path"><span class="cg-pl-label">Path:</span>—</div>
+
+    <div class="cg-viewport" id="cg-viewport" aria-label="Causal graph canvas. Drag to pan, control-scroll or pinch to zoom, click a node for details.">
+      <div class="cg-world" id="cg-world">
+        <svg id="cg-svg" aria-hidden="true"></svg>
+        <div id="cg-nodes"></div>
+      </div>
+      <div class="cg-tooltip" id="cg-tooltip" hidden></div>
+      <div class="cg-loading" id="cg-loading"><span id="cg-loading-text">Initialising graph</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+      <div class="cg-zoomhint">Drag to pan &middot; Ctrl+scroll / pinch to zoom &middot; Click node for details</div>
+    </div>
+
+    <div class="cg-legend" aria-label="Graph legend">
+      <span class="lg-item"><span class="cg-sw red"></span>Critical / root</span>
+      <span class="lg-item"><span class="cg-sw amber"></span>Warning</span>
+      <span class="lg-item"><span class="cg-sw black"></span>On recovered path</span>
+      <span class="lg-item"><span class="cg-sw white"></span>Neutral / downstream</span>
+      <span class="lg-item"><span class="cg-line-sw"></span>Discovered + simulator-known</span>
+      <span class="lg-item"><span class="cg-line-sw grey"></span>Simulator-known</span>
+      <span class="lg-item"><span class="cg-line-sw red-dash"></span>Discovered hypothesis only</span>
+      <span class="lg-item"><span class="cg-line-sw flow"></span>Active propagation</span>
+    </div>
+  </div>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  function $(id) { return document.getElementById(id); }
+  var rootEl = $("cg-root"), viewport = $("cg-viewport"), world = $("cg-world");
+  var svg = $("cg-svg"), nodesHost = $("cg-nodes"), tooltip = $("cg-tooltip");
+  var loading = $("cg-loading"), loadingText = $("cg-loading-text");
+  var graphStateEl = $("cg-graph-state"), pathlineEl = $("cg-pathline");
+  var propStateEl = $("cg-prop-state"), stepEl = $("cg-step"), zoomLabel = $("cg-zoom-label");
+  var playBtn = $("cg-play"), pauseBtn = $("cg-pause"), replayBtn = $("cg-replay");
+
+  var reduceMotion = false;
+  try { reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+
+  function post(type, data) {
+    var msg = { isStreamlitMessage: true, type: type };
+    if (data) { for (var k in data) { if (Object.prototype.hasOwnProperty.call(data, k)) msg[k] = data[k]; } }
+    window.parent.postMessage(msg, "*");
+  }
+  var heightFrame = 0;
+  function setHeight() {
+    if (heightFrame) return;
+    heightFrame = window.requestAnimationFrame(function () {
+      heightFrame = 0;
+      /* Body scrollHeight is the real content height. (documentElement's
+         rect/scrollHeight would echo back the iframe height Streamlit
+         already assigned, inflating the frame on every report.) */
+      var h = Math.ceil(Math.max(document.body.scrollHeight || 0, rootEl.offsetHeight || 0));
+      post("streamlit:setFrameHeight", { height: h + 2 });
+    });
+  }
+
+  var S = {
+    nodes: [], edges: [], path: [], byId: {}, nodeEls: {}, edgeEls: {},
+    worldW: 1000, worldH: 540, nodeW: 168, nodeH: 64,
+    selected: null, structureSig: null, dataSig: null,
+    view: { x: 0, y: 0, k: 1 }, viewDirty: false,
+    playing: false, raf: 0, lastTs: 0, progress: 0, lastStep: -1,
+    timers: [], ready: false, transposed: false, lastArgs: null
+  };
+  var SEG_MS = reduceMotion ? 0 : 1150;
+
+  function later(fn, ms) {
+    var t = window.setTimeout(fn, ms);
+    S.timers.push(t);
+    return t;
+  }
+  function clearTimers() { S.timers.forEach(window.clearTimeout); S.timers = []; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function markerColor(visual) {
+    if (visual === "hypothesis") return "#fd3736";
+    if (visual === "truth_only") return "#8a8a8a";
+    return "#1a1a1a";
+  }
+  function markerId(visual) {
+    if (visual === "hypothesis") return "cg-arrow-red";
+    if (visual === "truth_only") return "cg-arrow-grey";
+    return "cg-arrow-black";
+  }
+
+  /* ---------------- view (pan / zoom / fit) ---------------- */
+  function applyView(animate) {
+    world.style.transition = animate && !reduceMotion ? "transform .28s ease" : "none";
+    world.style.transform = "translate(" + S.view.x + "px," + S.view.y + "px) scale(" + S.view.k + ")";
+    zoomLabel.textContent = Math.round(S.view.k * 100) + "%";
+  }
+  function fitView(animate, fitAll) {
+    var vw = viewport.clientWidth || 800, vh = viewport.clientHeight || 540;
+    var kFit = clamp(Math.min(vw / S.worldW, vh / S.worldH) * 0.97, 0.18, 1.1);
+    /* Initial/reset view keeps nodes readable on narrow containers (pan to
+       explore); FIT (fitAll) is the true whole-graph fit. */
+    var k = fitAll ? kFit : clamp(Math.max(kFit, 0.62), 0.18, 1.1);
+    S.view.k = k;
+    S.view.x = (vw - S.worldW * k) / 2;
+    S.view.y = (vh - S.worldH * k) / 2;
+    S.viewDirty = false;
+    applyView(animate);
+  }
+  function zoomAt(px, py, factor) {
+    var wx = (px - S.view.x) / S.view.k, wy = (py - S.view.y) / S.view.k;
+    var k = clamp(S.view.k * factor, 0.18, 2.6);
+    S.view.k = k;
+    S.view.x = px - wx * k;
+    S.view.y = py - wy * k;
+    S.viewDirty = true;
+    applyView(false);
+  }
+
+  /* ---------------- edges ---------------- */
+  function rectBorderPoint(cx, cy, tx, ty) {
+    var dx = tx - cx, dy = ty - cy;
+    if (!dx && !dy) return [cx, cy];
+    var sx = dx ? (S.nodeW / 2) / Math.abs(dx) : Infinity;
+    var sy = dy ? (S.nodeH / 2) / Math.abs(dy) : Infinity;
+    var t = Math.min(sx, sy);
+    return [cx + dx * t, cy + dy * t];
+  }
+  function edgePathD(a, b) {
+    var acx = a.x + S.nodeW / 2, acy = a.y + S.nodeH / 2;
+    var bcx = b.x + S.nodeW / 2, bcy = b.y + S.nodeH / 2;
+    var p0 = rectBorderPoint(acx, acy, bcx, bcy);
+    var p1 = rectBorderPoint(bcx, bcy, acx, acy);
+    var x0 = p0[0], y0 = p0[1], x1 = p1[0], y1 = p1[1];
+    var off = (x1 - x0) * 0.42;
+    return "M " + x0.toFixed(1) + " " + y0.toFixed(1) +
+           " C " + (x0 + off).toFixed(1) + " " + y0.toFixed(1) + ", " +
+                   (x1 - off).toFixed(1) + " " + y1.toFixed(1) + ", " +
+                   x1.toFixed(1) + " " + y1.toFixed(1);
+  }
+  function buildDefs() {
+    svg.innerHTML = "";
+    var defs = document.createElementNS(SVG_NS, "defs");
+    [["cg-arrow-black", "#1a1a1a"], ["cg-arrow-grey", "#8a8a8a"], ["cg-arrow-red", "#fd3736"]].forEach(function (m) {
+      var marker = document.createElementNS(SVG_NS, "marker");
+      marker.setAttribute("id", m[0]);
+      marker.setAttribute("viewBox", "0 0 10 10");
+      marker.setAttribute("refX", "8");
+      marker.setAttribute("refY", "5");
+      marker.setAttribute("markerWidth", "7");
+      marker.setAttribute("markerHeight", "7");
+      marker.setAttribute("orient", "auto-start-reverse");
+      var p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
+      p.setAttribute("fill", m[1]);
+      marker.appendChild(p);
+      defs.appendChild(marker);
+    });
+    svg.appendChild(defs);
+  }
+
+  /* ---------------- propagation ---------------- */
+  function setPropStatus(state, stepText) {
+    propStateEl.textContent = state;
+    stepEl.textContent = stepText || "";
+  }
+  function setPathline(currentId) {
+    if (!S.path.length) {
+      pathlineEl.innerHTML = '<span class="cg-pl-label">Path:</span>No recovered path from root to Availability in the current graph';
+      return;
+    }
+    var html = '<span class="cg-pl-label">Path:</span>';
+    for (var i = 0; i < S.path.length; i++) {
+      var id = S.path[i], n = S.byId[id];
+      var label = n ? esc(n.label) : esc(id);
+      if (id === currentId) label = '<span class="cg-cur">' + label + "</span>";
+      html += (i ? '<span class="cg-arr">&rarr;</span>' : "") + label;
+    }
+    pathlineEl.innerHTML = html;
+  }
+  function clearPropClasses() {
+    Object.keys(S.nodeEls).forEach(function (id) {
+      S.nodeEls[id].classList.remove("prop-active", "prop-done");
+    });
+    Object.keys(S.edgeEls).forEach(function (key) {
+      S.edgeEls[key].flow.classList.remove("visible", "traversed");
+    });
+    if (S.particle) S.particle.setAttribute("hidden", "hidden");
+  }
+  function updateControls() {
+    var hasPath = S.path.length > 1;
+    playBtn.disabled = !hasPath || S.playing;
+    pauseBtn.disabled = !S.playing;
+    replayBtn.disabled = !hasPath;
+  }
+  function updateFromProgress() {
+    var segs = S.path.length - 1;
+    if (segs <= 0) { setPropStatus("No path", ""); return; }
+    var p = clamp(S.progress, 0, 1);
+    var f = p * segs;
+    var idx = p >= 1 ? segs : Math.floor(f);
+    var complete = p >= 1;
+
+    for (var i = 0; i < S.path.length; i++) {
+      var el = S.nodeEls[S.path[i]];
+      if (!el) continue;
+      el.classList.toggle("prop-done", complete || i < idx);
+      el.classList.toggle("prop-active", !complete && i === idx);
+    }
+    for (var s2 = 0; s2 < segs; s2++) {
+      var rec = S.edgeEls[S.path[s2] + "->" + S.path[s2 + 1]];
+      if (!rec) continue;
+      var done = complete || s2 < idx;
+      rec.flow.classList.toggle("traversed", done);
+      rec.flow.classList.toggle("visible", !done && s2 === idx);
+    }
+    if (S.particle) {
+      if (!complete && idx < segs) {
+        var rec2 = S.edgeEls[S.path[idx] + "->" + S.path[idx + 1]];
+        if (rec2) {
+          var frac = clamp(f - idx, 0, 1);
+          var len = rec2.base.getTotalLength();
+          var pt = rec2.base.getPointAtLength(frac * len);
+          S.particle.removeAttribute("hidden");
+          S.particle.setAttribute("cx", pt.x.toFixed(1));
+          S.particle.setAttribute("cy", pt.y.toFixed(1));
+        }
+      } else {
+        S.particle.setAttribute("hidden", "hidden");
+      }
+    }
+    var stepNo = complete ? S.path.length : idx + 1;
+    if (stepNo !== S.lastStep || complete) {
+      S.lastStep = stepNo;
+      setPathline(complete ? null : S.path[idx]);
+    }
+    setPropStatus(complete ? "Complete" : (S.playing ? "Running" : "Paused"),
+                  "· Step " + stepNo + "/" + S.path.length +
+                  (!complete && S.byId[S.path[idx]] ? " · " + S.byId[S.path[idx]].label.toUpperCase() : ""));
+    updateControls();
+  }
+  function stopLoop() {
+    S.playing = false;
+    if (S.raf) window.cancelAnimationFrame(S.raf);
+    S.raf = 0;
+  }
+  function loop(ts) {
+    if (!S.playing) return;
+    var segs = S.path.length - 1;
+    if (segs <= 0) { stopLoop(); return; }
+    var dt = S.lastTs ? (ts - S.lastTs) : 0;
+    S.lastTs = ts;
+    if (SEG_MS > 0) S.progress += dt / (segs * SEG_MS);
+    else S.progress = 1;
+    if (S.progress >= 1) {
+      S.progress = 1;
+      updateFromProgress();
+      stopLoop();
+      graphStateEl.textContent = "Propagation complete";
+      graphStateEl.classList.remove("live");
+      updateControls();
+      return;
+    }
+    updateFromProgress();
+    S.raf = window.requestAnimationFrame(loop);
+  }
+  function play() {
+    if (S.path.length <= 1 || S.playing) return;
+    if (S.progress >= 1) { S.progress = 0; S.lastStep = -1; clearPropClasses(); }
+    S.playing = true;
+    S.lastTs = 0;
+    if (S.raf) window.cancelAnimationFrame(S.raf);
+    graphStateEl.textContent = "Propagation running";
+    graphStateEl.classList.add("live");
+    updateFromProgress();
+    if (SEG_MS === 0) { S.progress = 1; updateFromProgress(); stopLoop(); updateControls(); return; }
+    S.raf = window.requestAnimationFrame(loop);
+    updateControls();
+  }
+  function pause() {
+    if (!S.playing && S.progress === 0) return;
+    stopLoop();
+    graphStateEl.textContent = S.progress >= 1 ? "Propagation complete" : "Propagation paused";
+    graphStateEl.classList.remove("live");
+    updateFromProgress();
+  }
+  function replay() {
+    if (S.path.length <= 1) return;
+    stopLoop();
+    S.progress = 0;
+    S.lastStep = -1;
+    clearPropClasses();
+    setPathline(null);
+    play();
+  }
+
+  /* ---------------- selection + tooltip ---------------- */
+  function postSelection(id) {
+    var nonce = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 9);
+    post("streamlit:setComponentValue", { value: { selected_id: id, nonce: nonce }, dataType: "json" });
+  }
+  function applySelectionClass() {
+    Object.keys(S.nodeEls).forEach(function (id) {
+      S.nodeEls[id].classList.toggle("selected", id === S.selected);
+    });
+  }
+  function selectNode(id, notify) {
+    S.selected = id;
+    applySelectionClass();
+    if (notify) postSelection(id);
+  }
+  function upstreamOf(id) {
+    return S.edges.filter(function (e) { return e.target === id; }).map(function (e) { return e.source_label || e.source; });
+  }
+  function downstreamOf(id) {
+    return S.edges.filter(function (e) { return e.source === id; }).map(function (e) { return e.target_label || e.target; });
+  }
+  function showTooltip(node, clientX, clientY) {
+    var up = upstreamOf(node.id), down = downstreamOf(node.id);
+    var role = node.is_root ? "Simulated root cause" :
+               (node.on_path ? "On recovered path (step " + (node.path_index + 1) + ")" :
+               (node.is_downstream_of_path ? "Downstream of path" : "Connected variable"));
+    var val = node.value_text == null ? "—" :
+      (esc(node.value_text) + esc(node.unit || "") + (node.value == null ? "" : ""));
+    tooltip.innerHTML =
+      '<div class="tt-title">' + esc(node.label) + "</div>" +
+      '<div class="tt-row">Value <b>' + val + "</b></div>" +
+      '<div class="tt-row">Status <b>' + esc(node.metric_status || "") + "</b></div>" +
+      '<div class="tt-row">Role <span class="tt-red">' + esc(role) + "</span></div>" +
+      '<div class="tt-row">Upstream <b>' + (up.length ? esc(up.join(", ")) : "none in graph") + "</b></div>" +
+      '<div class="tt-row">Downstream <b>' + (down.length ? esc(down.join(", ")) : "none in graph") + "</b></div>";
+    tooltip.hidden = false;
+    moveTooltip(clientX, clientY);
+  }
+  function moveTooltip(clientX, clientY) {
+    if (tooltip.hidden) return;
+    var r = viewport.getBoundingClientRect();
+    var x = clientX - r.left + 16, y = clientY - r.top + 14;
+    var tw = tooltip.offsetWidth || 238;
+    if (x + tw > r.width - 8) x = clientX - r.left - tw - 14;
+    if (y + 150 > r.height - 8) y = clientY - r.top - 150;
+    tooltip.style.left = clamp(x, 8, Math.max(8, r.width - tw - 8)) + "px";
+    tooltip.style.top = clamp(y, 8, Math.max(8, r.height - 40)) + "px";
+  }
+  function hideTooltip() { tooltip.hidden = true; }
+
+  /* ---------------- build ---------------- */
+  function buildGraph(args) {
+    clearTimers();
+    stopLoop();
+    S.nodes = Array.isArray(args.nodes) ? args.nodes : [];
+    S.edges = Array.isArray(args.edges) ? args.edges : [];
+    S.path = Array.isArray(args.path) ? args.path : [];
+    var w = args.world || {};
+    S.worldW = w.width || 1200; S.worldH = w.height || 540;
+    S.nodeW = w.node_width || 168; S.nodeH = w.node_height || 64;
+    S.byId = {}; S.nodeEls = {}; S.edgeEls = {};
+    S.nodes.forEach(function (n) { S.byId[n.id] = n; });
+    S.lastArgs = args;
+    /* Narrow containers: transpose the SAME layout top-to-bottom so every
+       node stays readable instead of shrinking to fit 7 columns. */
+    var transpose = viewport.clientWidth > 0 && viewport.clientWidth < 760;
+    S.transposed = transpose;
+    var posById = {};
+    S.nodes.forEach(function (n) { posById[n.id] = { x: n.x, y: n.y }; });
+    if (transpose && S.nodes.length) {
+      var byLayer = {}, maxLayerT = 0;
+      S.nodes.forEach(function (n) {
+        var L = n.layer || 0;
+        maxLayerT = Math.max(maxLayerT, L);
+        (byLayer[L] = byLayer[L] || []).push(n);
+      });
+      var maxPerT = 1;
+      Object.keys(byLayer).forEach(function (k) {
+        var arr = byLayer[k].slice().sort(function (p, q) { return p.y - q.y; });
+        maxPerT = Math.max(maxPerT, arr.length);
+        arr.forEach(function (n, i) {
+          posById[n.id] = { x: 26 + i * (S.nodeW + 46), y: 26 + (n.layer || 0) * (S.nodeH + 52) };
+        });
+      });
+      S.worldW = 52 + maxPerT * S.nodeW + (maxPerT - 1) * 46;
+      S.worldH = 52 + (maxLayerT + 1) * S.nodeH + maxLayerT * 52;
+    }
+    S.posById = posById;
+    S.progress = 0; S.lastStep = -1; S.selected = args.selected_id || null;
+
+    world.style.width = S.worldW + "px";
+    world.style.height = S.worldH + "px";
+    svg.setAttribute("width", S.worldW);
+    svg.setAttribute("height", S.worldH);
+    svg.setAttribute("viewBox", "0 0 " + S.worldW + " " + S.worldH);
+    buildDefs();
+
+    var introDelayMax = 0;
+    S.edges.forEach(function (e, i) {
+      var a = S.posById[e.source], b = S.posById[e.target];
+      if (!a || !b) return;
+      var d = edgePathD(a, b);
+      var base = document.createElementNS(SVG_NS, "path");
+      base.setAttribute("d", d);
+      base.setAttribute("class", "edge-base visual-" + e.visual + (e.on_path ? " on-path" : ""));
+      base.setAttribute("marker-end", "url(#" + markerId(e.visual) + ")");
+      base.setAttribute("pathLength", "100");
+      svg.appendChild(base);
+
+      var flow = document.createElementNS(SVG_NS, "path");
+      flow.setAttribute("d", d);
+      flow.setAttribute("class", "edge-flow");
+      svg.appendChild(flow);
+
+      S.edgeEls[e.source + "->" + e.target] = { base: base, flow: flow, data: e };
+
+      if (!reduceMotion) {
+        var delay = 250 + i * 85;
+        introDelayMax = Math.max(introDelayMax, delay + 750);
+        base.style.strokeDasharray = "100";
+        base.style.strokeDashoffset = "100";
+        base.style.transition = "stroke-dashoffset .75s ease " + delay + "ms";
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(function () { base.style.strokeDashoffset = "0"; });
+        });
+        later(function () {
+          base.style.transition = ""; base.style.strokeDasharray = ""; base.style.strokeDashoffset = "";
+        }, delay + 820);
+      } else {
+        later(function () { base.style.strokeDasharray = ""; }, 0);
+      }
+
+      /* Lag values live in the explanation panel / edge table, not on the
+         edges -- on converged edges they only add label clutter. */
+    });
+
+    S.particle = document.createElementNS(SVG_NS, "circle");
+    S.particle.setAttribute("r", "7");
+    S.particle.setAttribute("class", "cg-particle");
+    S.particle.setAttribute("hidden", "hidden");
+    svg.appendChild(S.particle);
+
+    nodesHost.innerHTML = "";
+    var layerCounts = {};
+    var sorted = S.nodes.slice().sort(function (x, y) {
+      var px = x.path_index == null ? 99 : x.path_index;
+      var py = y.path_index == null ? 99 : y.path_index;
+      if (px !== py) return px - py;
+      return (x.layer || 0) - (y.layer || 0);
+    });
+    sorted.forEach(function (n) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cg-node tone-" + (n.visual_tone || "white") + (n.is_root ? " root-node" : "");
+      btn.style.left = S.posById[n.id].x + "px";
+      btn.style.top = S.posById[n.id].y + "px";
+      btn.style.width = S.nodeW + "px";
+      btn.style.height = S.nodeH + "px";
+      btn.setAttribute("aria-label", n.label + ", value " + (n.value_text || "—") + (n.unit || "") + ", " + (n.metric_status || ""));
+      var idxInLayer = layerCounts[n.layer] = (layerCounts[n.layer] || 0) + 1;
+      if (!reduceMotion) {
+        btn.classList.add("intro-node");
+        btn.style.animationDelay = (120 + (n.layer || 0) * 130 + idxInLayer * 60) + "ms";
+      }
+      btn.innerHTML =
+        '<span class="cg-node-title">' + esc(n.label) + "</span>" +
+        '<span class="cg-node-value"><span class="cg-dot"></span>' +
+        esc(n.value_text || "—") + esc(n.unit || "") + "</span>";
+      btn.addEventListener("click", function () { selectNode(n.id, true); });
+      btn.addEventListener("mouseenter", function (ev) { showTooltip(n, ev.clientX, ev.clientY); });
+      btn.addEventListener("mousemove", function (ev) { moveTooltip(ev.clientX, ev.clientY); });
+      btn.addEventListener("mouseleave", hideTooltip);
+      btn.addEventListener("focus", function () {
+        var r = btn.getBoundingClientRect();
+        showTooltip(n, r.right, r.top + r.height / 2);
+      });
+      btn.addEventListener("blur", hideTooltip);
+      nodesHost.appendChild(btn);
+      S.nodeEls[n.id] = btn;
+    });
+
+    applySelectionClass();
+    setPathline(null);
+    S.lastStep = -1;
+    setPropStatus("Idle", S.path.length > 1 ? "· Step 0/" + S.path.length : "");
+    updateControls();
+    graphStateEl.textContent = S.nodes.length ? (S.path.length > 1 ? "Live · path ready" : "Live · no path") : "No graph data";
+    graphStateEl.classList.toggle("live", S.path.length > 1);
+
+    fitView(false, false);
+    loading.classList.remove("gone");
+    loadingText.textContent = "Initialising graph";
+    var hideAfter = reduceMotion ? 60 : 520;
+    later(function () {
+      loading.classList.add("gone");
+      /* The iframe may only reach its final width a moment after build;
+         refit (unless the user has already moved the view). */
+      if (!S.viewDirty) fitView(false, false);
+      if (!reduceMotion && S.path.length > 1) {
+        later(function () { play(); }, Math.min(introDelayMax, 1400));
+      }
+    }, hideAfter);
+    setHeight();
+  }
+
+  function updateValues(args) {
+    var fresh = Array.isArray(args.nodes) ? args.nodes : [];
+    fresh.forEach(function (n) {
+      S.byId[n.id] = n;
+      var el = S.nodeEls[n.id];
+      if (!el) return;
+      el.className = el.className.replace(/tone-\w+/, "tone-" + (n.visual_tone || "white"));
+      var spans = el.querySelectorAll(".cg-node-value");
+      if (spans.length) spans[0].lastChild.textContent = (n.value_text || "—") + (n.unit || "");
+      el.setAttribute("aria-label", n.label + ", value " + (n.value_text || "—") + (n.unit || "") + ", " + (n.metric_status || ""));
+    });
+    S.nodes = fresh.length ? fresh : S.nodes;
+  }
+
+  /* ---------------- pointer pan / pinch / wheel ---------------- */
+  var pointers = new Map();
+  var lastPinch = 0;
+  viewport.addEventListener("pointerdown", function (e) {
+    if (e.target.closest && e.target.closest(".cg-node")) return;
+    hideTooltip();
+    try { viewport.setPointerCapture(e.pointerId); } catch (err) {}
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    viewport.classList.add("grabbing");
+    if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      lastPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  });
+  viewport.addEventListener("pointermove", function (e) {
+    if (!pointers.has(e.pointerId)) return;
+    var prev = pointers.get(e.pointerId);
+    var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      S.view.x += dx; S.view.y += dy; S.viewDirty = true;
+      applyView(false);
+    } else if (pointers.size === 2) {
+      var pts = Array.from(pointers.values());
+      var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinch > 0 && dist > 0) {
+        var r = viewport.getBoundingClientRect();
+        var mx = (pts[0].x + pts[1].x) / 2 - r.left, my = (pts[0].y + pts[1].y) / 2 - r.top;
+        zoomAt(mx, my, dist / lastPinch);
+      }
+      lastPinch = dist;
+    }
+  });
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (!pointers.size) { viewport.classList.remove("grabbing"); lastPinch = 0; }
+  }
+  viewport.addEventListener("pointerup", endPointer);
+  viewport.addEventListener("pointercancel", endPointer);
+  viewport.addEventListener("wheel", function (e) {
+    /* Plain wheel scrolls the page; Ctrl+wheel (and trackpad pinch, which
+       browsers report as ctrl+wheel) zooms the graph. */
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    var r = viewport.getBoundingClientRect();
+    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0016));
+  }, { passive: false });
+
+  /* ---------------- controls ---------------- */
+  playBtn.addEventListener("click", play);
+  pauseBtn.addEventListener("click", pause);
+  replayBtn.addEventListener("click", replay);
+  $("cg-reset-view").addEventListener("click", function () { fitView(true, false); });
+  $("cg-fit").addEventListener("click", function () { fitView(true, true); });
+  $("cg-zoom-in").addEventListener("click", function () {
+    zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.22);
+  });
+  $("cg-zoom-out").addEventListener("click", function () {
+    zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1 / 1.22);
+  });
+
+  /* ---------------- streamlit protocol ---------------- */
+  function applyArgs(args) {
+    args = args || {};
+    var structure = args.structure_signature || null;
+    var data = args.data_signature || null;
+    if (!S.ready || structure !== S.structureSig) {
+      S.structureSig = structure;
+      S.dataSig = data;
+      S.ready = true;
+      buildGraph(args);
+    } else {
+      if (data !== S.dataSig) { S.dataSig = data; updateValues(args); }
+      if (args.selected_id && args.selected_id !== S.selected) {
+        S.selected = args.selected_id;
+        applySelectionClass();
+      }
+    }
+    setHeight();
+  }
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || data.type !== "streamlit:render") return;
+    applyArgs(data.args);
+  });
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () {
+      var wantT = viewport.clientWidth > 0 && viewport.clientWidth < 760;
+      if (S.ready && S.lastArgs && wantT !== S.transposed) buildGraph(S.lastArgs);
+      else if (S.ready && !S.viewDirty) fitView(false, false);
+      setHeight();
+    }).observe(viewport);
+    new ResizeObserver(setHeight).observe(rootEl);
+  }
+  window.addEventListener("resize", function () {
+    if (S.ready && !S.viewDirty) fitView(false, false);
+    setHeight();
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(setHeight).catch(function () {});
+
+  /* If Streamlit has not sent args (e.g. previewed as a plain file), say so
+     instead of showing demo data that could be mistaken for real telemetry. */
+  window.setTimeout(function () {
+    if (!S.ready) {
+      loadingText.textContent = "Waiting for graph data from CausalTwin Cloud";
+      graphStateEl.textContent = "No data";
+    }
+  }, 1500);
+
+  post("streamlit:componentReady", { apiVersion: 1 });
+  setHeight();
+})();
+</script>
+</body>
+</html>
